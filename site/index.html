@@ -123,11 +123,12 @@
 <code>npm install cnpj-client</code>
 <section>
 <h2>Dicionários da Receita Federal</h2>
-<p>Abra uma tabela para buscar por código ou descrição. Cada arquivo JSON associa códigos a descrições. Use o código como texto para preservar os zeros à esquerda.</p>
+<p>Abra uma tabela para buscar por código ou descrição. Os arquivos associam códigos a descrições ou, para municípios, a objetos com nome, UF e código IBGE. Use o código como texto para preservar os zeros à esquerda.</p>
 <pre><code>const url = "https://autocomplete.cnpjs.workers.dev/";
 const dados = await fetch(url + "municipio.json");
 const municipios = await dados.json();
-municipios["0001"]; // GUAJARA-MIRIM</code></pre>
+municipios["7107"];
+// { nome: "São Paulo", uf: "SP", ibge: "3550308" }</code></pre>
 <details>
   <summary>Atividades econômicas (CNAE) <span>{{count:cnae}}</span></summary>
   <a href="https://autocomplete.cnpjs.workers.dev/cnae.json">cnae.json</a> · códigos de 7 dígitos
@@ -147,7 +148,8 @@ municipios["0001"]; // GUAJARA-MIRIM</code></pre>
 <details>
   <summary>Municípios da Receita Federal <span>{{count:municipio}}</span></summary>
   <a href="https://autocomplete.cnpjs.workers.dev/municipio.json">municipio.json</a> · códigos de 4 dígitos
-  <input type="search" aria-label="Pesquisar em Municípios da Receita Federal" placeholder="Código ou descrição">
+  <p>A chave é o código da Receita. Para Exterior (9707), a UF e o código IBGE são nulos.</p>
+  <input type="search" aria-label="Pesquisar em Municípios da Receita Federal" placeholder="Nome, UF, código da Receita ou IBGE">
   <small role="status"></small>
   <ul></ul>
   <button type="button" hidden>Mostrar mais</button>
@@ -205,13 +207,16 @@ municipios["0001"]; // GUAJARA-MIRIM</code></pre>
     const status = panel.querySelector("small");
     const more = panel.querySelector("button");
     const pageSize = 255;
+    const states = new Set();
     let rows, loading = false, limit = pageSize;
     function render() {
       if (!rows) return;
       const query = normalize(search.value.trim());
-      const matches = rows.filter(([code, , name]) => code.includes(query) || name.includes(query));
+      const matches = states.has(query)
+        ? rows.filter(row => row.uf === query)
+        : rows.filter(row => row.code.includes(query) || row.search.includes(query));
       results.replaceChildren();
-      for (const [code, name] of matches.slice(0, limit)) {
+      for (const { code, name } of matches.slice(0, limit)) {
         const item = document.createElement("li");
         const key = document.createElement("code");
         key.textContent = code;
@@ -233,7 +238,18 @@ municipios["0001"]; // GUAJARA-MIRIM</code></pre>
         status.textContent = "Falha ao carregar. Feche e reabra para tentar novamente.";
         return;
       }
-      rows = Object.keys(data).sort().map(code => [code, data[code], normalize(data[code])]);
+      rows = Object.keys(data).sort().map(code => {
+        const value = data[code];
+        if (typeof value === "string") return { code, name: value, search: normalize(value) };
+        const { nome, uf, ibge } = value;
+        if (uf) states.add(normalize(uf));
+        return {
+          code,
+          name: uf ? nome + " / " + uf + " · IBGE " + ibge : nome,
+          uf: normalize(uf ?? ""),
+          search: normalize(nome + " " + (uf ?? "") + " " + (ibge ?? "")),
+        };
+      });
       render();
     };
     search.oninput = () => { limit = pageSize; render(); };
