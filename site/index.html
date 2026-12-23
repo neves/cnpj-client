@@ -104,6 +104,7 @@
   h2 { margin-bottom: 8px; letter-spacing: -.03em; }
   details { background: white; margin: 8px 0; border-radius: 12px; padding: 0 18px; }
   summary { cursor: pointer; padding: 16px 0; font-weight: 600; }
+  summary span { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 12px; background: #e4ede6; color: #125d49; font: 600 14px/1.5 system-ui; }
   summary::marker, details code { color: #12624e; }
   details input { width: 100%; margin: 14px 0 6px; }
   details small { display: block; color: #52645e; padding-bottom: 10px; }
@@ -128,7 +129,7 @@ const dados = await fetch(url + "municipio.json");
 const municipios = await dados.json();
 municipios["0001"]; // GUAJARA-MIRIM</code></pre>
 <details>
-  <summary>Atividades econômicas (CNAE)</summary>
+  <summary>Atividades econômicas (CNAE) <span>{{count:cnae}}</span></summary>
   <a href="https://autocomplete.cnpjs.workers.dev/cnae.json">cnae.json</a> · códigos de 7 dígitos
   <input type="search" aria-label="Pesquisar em Atividades econômicas (CNAE)" placeholder="Código ou descrição">
   <small role="status"></small>
@@ -136,7 +137,7 @@ municipios["0001"]; // GUAJARA-MIRIM</code></pre>
   <button type="button" hidden>Mostrar mais</button>
 </details>
 <details>
-  <summary>Naturezas jurídicas</summary>
+  <summary>Naturezas jurídicas <span>{{count:natureza}}</span></summary>
   <a href="https://autocomplete.cnpjs.workers.dev/natureza.json">natureza.json</a> · códigos de 4 dígitos
   <input type="search" aria-label="Pesquisar em Naturezas jurídicas" placeholder="Código ou descrição">
   <small role="status"></small>
@@ -144,7 +145,7 @@ municipios["0001"]; // GUAJARA-MIRIM</code></pre>
   <button type="button" hidden>Mostrar mais</button>
 </details>
 <details>
-  <summary>Municípios da Receita Federal</summary>
+  <summary>Municípios da Receita Federal <span>{{count:municipio}}</span></summary>
   <a href="https://autocomplete.cnpjs.workers.dev/municipio.json">municipio.json</a> · códigos de 4 dígitos
   <input type="search" aria-label="Pesquisar em Municípios da Receita Federal" placeholder="Código ou descrição">
   <small role="status"></small>
@@ -152,7 +153,7 @@ municipios["0001"]; // GUAJARA-MIRIM</code></pre>
   <button type="button" hidden>Mostrar mais</button>
 </details>
 <details>
-  <summary>Países</summary>
+  <summary>Países <span>{{count:pais}}</span></summary>
   <a href="https://autocomplete.cnpjs.workers.dev/pais.json">pais.json</a> · códigos de 3 dígitos
   <input type="search" aria-label="Pesquisar em Países" placeholder="Código ou descrição">
   <small role="status"></small>
@@ -160,7 +161,7 @@ municipios["0001"]; // GUAJARA-MIRIM</code></pre>
   <button type="button" hidden>Mostrar mais</button>
 </details>
 <details>
-  <summary>Motivos da situação cadastral</summary>
+  <summary>Motivos da situação cadastral <span>{{count:motivo}}</span></summary>
   <a href="https://autocomplete.cnpjs.workers.dev/motivo.json">motivo.json</a> · códigos de 2 dígitos
   <input type="search" aria-label="Pesquisar em Motivos da situação cadastral" placeholder="Código ou descrição">
   <small role="status"></small>
@@ -168,7 +169,7 @@ municipios["0001"]; // GUAJARA-MIRIM</code></pre>
   <button type="button" hidden>Mostrar mais</button>
 </details>
 <details>
-  <summary>Qualificações dos sócios</summary>
+  <summary>Qualificações dos sócios <span>{{count:qualificacao}}</span></summary>
   <a href="https://autocomplete.cnpjs.workers.dev/qualificacao.json">qualificacao.json</a> · códigos de 2 dígitos
   <input type="search" aria-label="Pesquisar em Qualificações dos sócios" placeholder="Código ou descrição">
   <small role="status"></small>
