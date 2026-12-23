@@ -104,7 +104,7 @@
   <main>
 <nav><b>cnpj-client</b><a href="https://github.com/neves/cnpj-client">GitHub</a><a href="https://www.npmjs.com/package/cnpj-client">npm</a></nav>
 <h1>Consulte um CNPJ ativo</h1>
-<p>Dados abertos da Receita Federal. Busca no navegador com descrição do CNAE principal.</p>
+<p>Dados abertos da Receita Federal. Busca no navegador com descrições do CNAE principal e da natureza jurídica.</p>
 <form><input aria-label="CNPJ" required placeholder="00.000.000/0001-91" autocapitalize="characters" spellcheck="false"><button>Consultar</button></form>
 <output aria-live="polite"></output><dl></dl>
 <code>npm install cnpj-client</code>
@@ -113,9 +113,13 @@
   <script type="module">
   import { criarClienteCnpj } from "./index.min.js";
   const { buscarCnpj } = criarClienteCnpj();
-  const cnaes = fetch("https://autocomplete.cnpjs.workers.dev/cnae.json")
+  const dictionary = file => fetch("https://autocomplete.cnpjs.workers.dev/" + file)
     .then(response => response.ok ? response.json() : {})
     .catch(() => ({}));
+  const dictionaries = {
+    cnae_principal: dictionary("cnae.json"),
+    natureza_juridica: dictionary("natureza.json"),
+  };
   const form = document.querySelector("form"),
     status = document.querySelector("output"),
     list = document.querySelector("dl");
@@ -177,8 +181,8 @@
             ? (v ? "Sim" : "Não")
             : v;
           list.append(dt, dd);
-          if (key === "cnae_principal") {
-            cnaes.then(names => {
+          if (dictionaries[key]) {
+            dictionaries[key].then(names => {
               if (names[v]) dd.textContent = v + " — " + names[v];
             });
           }
