@@ -100,6 +100,18 @@
       flex-direction: column;
     }
   }
+  section { margin-top: 48px; }
+  h2 { margin-bottom: 8px; letter-spacing: -.03em; }
+  details { background: white; margin: 8px 0; border-radius: 12px; padding: 0 18px; }
+  summary { cursor: pointer; padding: 16px 0; font-weight: 600; }
+  summary::marker, details code { color: #12624e; }
+  details input { width: 100%; margin: 14px 0 6px; }
+  details small { display: block; color: #52645e; padding-bottom: 10px; }
+  ul { list-style: none; padding: 0; margin: 0; }
+  li { display: flex; gap: 16px; border-top: 1px solid #e1ebe3; padding: 10px 0; overflow-wrap: anywhere; }
+  li code { flex: none; padding-top: 2px; }
+  details button { margin: 8px 0 16px; padding: 8px 14px; }
+  pre { padding: 16px; background: #e4ede6; border-radius: 10px; overflow: auto; }
   </style>
   <main>
 <nav><b>cnpj-client</b><a href="https://github.com/neves/cnpj-client">GitHub</a><a href="https://www.npmjs.com/package/cnpj-client">npm</a></nav>
@@ -108,14 +120,123 @@
 <form><input aria-label="CNPJ" required placeholder="00.000.000/0001-91" autocapitalize="characters" spellcheck="false"><button>Consultar</button></form>
 <output aria-live="polite"></output><dl></dl>
 <code>npm install cnpj-client</code>
+<section>
+<h2>Dicionários da Receita Federal</h2>
+<p>Abra uma tabela para buscar por código ou descrição. Cada arquivo JSON associa códigos a descrições. Use o código como texto para preservar os zeros à esquerda.</p>
+<pre><code>const url = "https://autocomplete.cnpjs.workers.dev/";
+const dados = await fetch(url + "municipio.json");
+const municipios = await dados.json();
+municipios["0001"]; // GUAJARA-MIRIM</code></pre>
+<details>
+  <summary>Atividades econômicas (CNAE)</summary>
+  <a href="https://autocomplete.cnpjs.workers.dev/cnae.json">cnae.json</a> · códigos de 7 dígitos
+  <input type="search" aria-label="Pesquisar em Atividades econômicas (CNAE)" placeholder="Código ou descrição">
+  <small role="status"></small>
+  <ul></ul>
+  <button type="button" hidden>Mostrar mais</button>
+</details>
+<details>
+  <summary>Naturezas jurídicas</summary>
+  <a href="https://autocomplete.cnpjs.workers.dev/natureza.json">natureza.json</a> · códigos de 4 dígitos
+  <input type="search" aria-label="Pesquisar em Naturezas jurídicas" placeholder="Código ou descrição">
+  <small role="status"></small>
+  <ul></ul>
+  <button type="button" hidden>Mostrar mais</button>
+</details>
+<details>
+  <summary>Municípios da Receita Federal</summary>
+  <a href="https://autocomplete.cnpjs.workers.dev/municipio.json">municipio.json</a> · códigos de 4 dígitos
+  <input type="search" aria-label="Pesquisar em Municípios da Receita Federal" placeholder="Código ou descrição">
+  <small role="status"></small>
+  <ul></ul>
+  <button type="button" hidden>Mostrar mais</button>
+</details>
+<details>
+  <summary>Países</summary>
+  <a href="https://autocomplete.cnpjs.workers.dev/pais.json">pais.json</a> · códigos de 3 dígitos
+  <input type="search" aria-label="Pesquisar em Países" placeholder="Código ou descrição">
+  <small role="status"></small>
+  <ul></ul>
+  <button type="button" hidden>Mostrar mais</button>
+</details>
+<details>
+  <summary>Motivos da situação cadastral</summary>
+  <a href="https://autocomplete.cnpjs.workers.dev/motivo.json">motivo.json</a> · códigos de 2 dígitos
+  <input type="search" aria-label="Pesquisar em Motivos da situação cadastral" placeholder="Código ou descrição">
+  <small role="status"></small>
+  <ul></ul>
+  <button type="button" hidden>Mostrar mais</button>
+</details>
+<details>
+  <summary>Qualificações dos sócios</summary>
+  <a href="https://autocomplete.cnpjs.workers.dev/qualificacao.json">qualificacao.json</a> · códigos de 2 dígitos
+  <input type="search" aria-label="Pesquisar em Qualificações dos sócios" placeholder="Código ou descrição">
+  <small role="status"></small>
+  <ul></ul>
+  <button type="button" hidden>Mostrar mais</button>
+</details>
+</section>
   <footer>Build em <time datetime="{{buildISO}}">{{buildTime}}</time> (Brasília)</footer>
   </main>
   <script type="module">
   import { criarClienteCnpj } from "./index.min.js";
   const { buscarCnpj } = criarClienteCnpj();
-  const dictionary = file => fetch("https://autocomplete.cnpjs.workers.dev/" + file)
-    .then(response => response.ok ? response.json() : {})
-    .catch(() => ({}));
+  const cache = new Map();
+  function dictionary(file) {
+    if (!cache.has(file)) {
+      cache.set(file, fetch("https://autocomplete.cnpjs.workers.dev/" + file)
+        .then(response => {
+          if (!response.ok) throw Error(response.status);
+          return response.json();
+        })
+        .catch(() => {
+          cache.delete(file);
+          return {};
+        }));
+    }
+    return cache.get(file);
+  }
+
+  const normalize = text => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+  for (const panel of document.querySelectorAll("details")) {
+    const search = panel.querySelector("input");
+    const results = panel.querySelector("ul");
+    const status = panel.querySelector("small");
+    const more = panel.querySelector("button");
+    let rows, loading = false, limit = 20;
+    function render() {
+      if (!rows) return;
+      const query = normalize(search.value.trim());
+      const matches = rows.filter(([code, , name]) => code.includes(query) || name.includes(query));
+      results.replaceChildren();
+      for (const [code, name] of matches.slice(0, limit)) {
+        const item = document.createElement("li");
+        const key = document.createElement("code");
+        key.textContent = code;
+        item.append(key, name);
+        results.append(item);
+      }
+      status.textContent = matches.length
+        ? "Exibindo " + results.childElementCount + " de " + matches.length
+        : "Nenhum resultado encontrado.";
+      more.hidden = matches.length <= limit;
+    }
+    panel.ontoggle = async () => {
+      if (!panel.open || rows || loading) return;
+      loading = true;
+      status.textContent = "Carregando…";
+      const data = await dictionary(panel.querySelector("a").textContent);
+      loading = false;
+      if (!Object.keys(data).length) {
+        status.textContent = "Falha ao carregar. Feche e reabra para tentar novamente.";
+        return;
+      }
+      rows = Object.keys(data).sort().map(code => [code, data[code], normalize(data[code])]);
+      render();
+    };
+    search.oninput = () => { limit = 20; render(); };
+    more.onclick = () => { limit += 20; render(); };
+  }
   const dictionaries = {
     porte: Promise.resolve({
       "00": "Não informado",
