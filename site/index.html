@@ -96,7 +96,7 @@
   <main>
 <nav><b>cnpj-client</b><a href="https://github.com/neves/cnpj-client">GitHub</a><a href="https://www.npmjs.com/package/cnpj-client">npm</a></nav>
 <h1>Consulte um CNPJ ativo</h1>
-<p>Dados abertos da Receita Federal. Uma requisição, com busca no navegador.</p>
+<p>Dados abertos da Receita Federal. Busca no navegador com descrição do CNAE principal.</p>
 <form><input aria-label="CNPJ" required value="00.000.000/0001-91" maxlength="18" spellcheck="false"><button>Consultar</button></form>
 <output aria-live="polite"></output><dl></dl>
 <code>npm install cnpj-client</code>
@@ -104,6 +104,9 @@
   <script type="module">
   import { criarClienteCnpj } from "./index.min.js";
   const { buscarCnpj } = criarClienteCnpj();
+  const cnaes = fetch("https://autocomplete.cnpjs.workers.dev/cnae.json")
+    .then(response => response.ok ? response.json() : {})
+    .catch(() => ({}));
   const form = document.querySelector("form"),
     status = document.querySelector("output"),
     list = document.querySelector("dl");
@@ -150,6 +153,11 @@
             ? (v ? "Sim" : "Não")
             : v;
           list.append(dt, dd);
+          if (key === "cnae_principal") {
+            cnaes.then(names => {
+              if (names[v]) dd.textContent = v + " — " + names[v];
+            });
+          }
         }
       }
     } catch (err) {
