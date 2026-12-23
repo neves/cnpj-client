@@ -204,7 +204,8 @@ municipios["0001"]; // GUAJARA-MIRIM</code></pre>
     const results = panel.querySelector("ul");
     const status = panel.querySelector("small");
     const more = panel.querySelector("button");
-    let rows, loading = false, limit = 20;
+    const pageSize = 255;
+    let rows, loading = false, limit = pageSize;
     function render() {
       if (!rows) return;
       const query = normalize(search.value.trim());
@@ -235,8 +236,8 @@ municipios["0001"]; // GUAJARA-MIRIM</code></pre>
       rows = Object.keys(data).sort().map(code => [code, data[code], normalize(data[code])]);
       render();
     };
-    search.oninput = () => { limit = 20; render(); };
-    more.onclick = () => { limit += 20; render(); };
+    search.oninput = () => { limit = pageSize; render(); };
+    more.onclick = () => { limit += pageSize; render(); };
   }
   const dictionaries = {
     porte: Promise.resolve({
