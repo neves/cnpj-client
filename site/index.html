@@ -117,6 +117,12 @@
     .then(response => response.ok ? response.json() : {})
     .catch(() => ({}));
   const dictionaries = {
+    porte: Promise.resolve({
+      "00": "Não informado",
+      "01": "Microempresa (ME)",
+      "03": "Empresa de Pequeno Porte (EPP)",
+      "05": "Demais",
+    }),
     cnae_principal: dictionary("cnae.json"),
     natureza_juridica: dictionary("natureza.json"),
   };
