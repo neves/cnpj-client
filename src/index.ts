@@ -12,27 +12,6 @@ export interface CadastroAtivo {
   simples: boolean | null;
   mei: boolean | null;
 }
-import {
-  cnaes,
-  dictionary,
-  naturezas,
-  portes,
-} from "./cnpj-autocomplete-codes";
-
-// Each character carries five bits of a delta and one continuation bit.
-function expand(s: string, width: number) {
-  let value = 0, codes = "", step = 1;
-  for (const char of s) {
-    const b = char.charCodeAt(0) - 48;
-    value += (b & 31) * step;
-    if (b < 32) {
-      codes += String(value).padStart(width, "0");
-      step = 1;
-    } else step *= 32;
-  }
-  return codes;
-}
-const nature = expand(naturezas, 4), activity = expand(cnaes, 7);
 const text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 function check(ok: unknown): asserts ok {
   if (!ok) throw Error("Asset de CNPJ inválido ou incompatível");
@@ -51,22 +30,21 @@ function lookup(
 ): CadastroAtivo | null {
   const b = new Uint8Array(buffer), view = new DataView(buffer);
   check(
-    b.length >= 637 && b[0] === 67 && b[1] === 49 &&
-      view.getUint16(2, true) === file &&
-      view.getUint32(4, true) === dictionary,
+    b.length >= 633 && b[0] === 67 && b[1] === 50 &&
+      view.getUint16(2, true) === file,
   );
-  const n = view.getUint16(8, true), primary = view.getUint16(10, true);
-  // 12 header bytes, 5,000 presence bits, then five bytes per exceptional order.
-  const start = 637 + 5 * (n - primary);
-  check(primary <= 5000 && primary <= n && start + 11 * n <= b.length);
+  const n = view.getUint16(4, true), primary = view.getUint16(6, true);
+  // 8 header bytes, 5,000 presence bits, then five bytes per exceptional order.
+  const start = 633 + 5 * (n - primary);
+  check(primary <= 5000 && primary <= n && start + 14 * n <= b.length);
   let i = 0;
   if (order === 1) {
-    if (!(b[12 + (q >> 3)] & (1 << (q & 7)))) return null;
-    for (let j = 0; j < q; j++) i += (b[12 + (j >> 3)] >> (j & 7)) & 1;
+    if (!(b[8 + (q >> 3)] & (1 << (q & 7)))) return null;
+    for (let j = 0; j < q; j++) i += (b[8 + (j >> 3)] >> (j & 7)) & 1;
     check(i < primary);
   } else {
     for (i = primary; i < n; i++) {
-      const pos = 637 + 5 * (i - primary);
+      const pos = 633 + 5 * (i - primary);
       if (
         view.getUint32(pos, true) + b[pos + 4] * 2 ** 32 === q * 2 ** 21 + order
       ) break;
@@ -78,13 +56,12 @@ function lookup(
   for (let j = 0; j <= i; j++) {
     days = (days + b[start + j] + 256 * b[start + n + j]) & 65535;
   }
-  const f = col(2),
-    p = ((f >> 5) & 3) * 2,
-    j = col(3) * 4,
-    c = (col(4) + 256 * col(5)) * 7;
-  check(p < portes.length && j < nature.length && c < activity.length);
+  const f = col(2), p = col(3), j = col(4) + 256 * col(5);
+  const main = col(6) + 256 * col(7) + 65536 * (col(8) >> 7);
+  const sub = col(8) & 127;
+  check(p < 100 && j < 10000 && main < 100000 && sub < 100);
   // Length zero means null. One denotes a present, empty string.
-  let lens = start + 6 * n, at = lens + 5 * n;
+  let lens = start + 9 * n, at = lens + 5 * n;
   const values: (string | null)[] = [];
   for (let k = 0; k < 5; k++) {
     let from = at;
@@ -104,8 +81,8 @@ function lookup(
     : "";
   return {
     razao_social: prefix + name,
-    porte: portes.slice(p, p + 2),
-    natureza_juridica: nature.slice(j, j + 4),
+    porte: String(p).padStart(2, "0"),
+    natureza_juridica: String(j).padStart(4, "0"),
     data_abertura: days === 65535
       ? null
       : new Date(Date.UTC(1891, 9, 23) + days * 86400000).toISOString().slice(
@@ -113,7 +90,7 @@ function lookup(
         10,
       ),
     matriz_filial: f & 16 ? "2" : "1",
-    cnae_principal: activity.slice(c, c + 7),
+    cnae_principal: String(main * 100 + sub).padStart(7, "0"),
     nome_fantasia,
     cep,
     numero,
@@ -168,7 +145,7 @@ export function criarAutocompleteCnpj(
 }
 
 export interface OpcoesCnpj {
-  /** Origem dos assets C1. O padrão usa a base pública. */
+  /** Origem dos assets C2. O padrão usa a base pública. */
   url?: string;
   fetch?: typeof globalThis.fetch;
 }
@@ -176,7 +153,7 @@ export interface OpcoesCnpj {
 /** Consulta o cadastro de um estabelecimento ativo por CNPJ exato. */
 export function criarClienteCnpj(opcoes: OpcoesCnpj = {}) {
   const buscarCnpj = criarAutocompleteCnpj(
-    opcoes.url ?? "https://autocomplete.cnpjs.workers.dev",
+    opcoes.url ?? "https://autocomplete-v2.cnpjs.workers.dev",
     opcoes.fetch,
   );
   return { buscarCnpj };

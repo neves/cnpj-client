@@ -1,25 +1,43 @@
 import { expect, test } from "bun:test";
 import { criarAutocompleteCnpj } from "../src/index";
-import { dictionary, portes } from "../src/cnpj-autocomplete-codes";
 
 function asset(file = 0, order = 1) {
   const main = order === 1;
-  const b = Buffer.alloc(637 + (main ? 0 : 5) + 22 + 8);
-  b.write("C1");
+  const b = Buffer.alloc(633 + (main ? 0 : 5) + 28 + 8);
+  b.write("C2");
   b.writeUInt16LE(file, 2);
-  b.writeUInt32LE(dictionary, 4);
-  b.writeUInt16LE(2, 8);
-  b.writeUInt16LE(main ? 2 : 1, 10);
-  b[12] = main ? 3 : 1;
-  if (!main) b.writeUIntLE(order, 637, 5);
-  const start = main ? 637 : 642;
+
+  b.writeUInt16LE(2, 4);
+  b.writeUInt16LE(main ? 2 : 1, 6);
+  b[8] = main ? 3 : 1;
+  if (!main) b.writeUIntLE(order, 633, 5);
+  const start = main ? 633 : 638;
   // Two rows, dates 1 and 0 (modulo 65536), second row has the CNPJ prefix.
   b.set(
-    [1, 255, 0, 255, 10, 128 + (main ? 0 : 16) + 4, 0, 0, 0, 0, 0, 0],
+    [
+      1,
+      255,
+      0,
+      255,
+      10,
+      128 + (main ? 0 : 16) + 4,
+      0,
+      99,
+      0,
+      1,
+      0,
+      0,
+      0,
+      159,
+      0,
+      134,
+      0,
+      227,
+    ],
     start,
   );
-  b.set([2, 3, 0, 0, 0, 4, 2, 2, 0, 0], start + 12);
-  b.write("ABC01234", start + 22);
+  b.set([2, 3, 0, 0, 0, 4, 2, 2, 0, 0], start + 18);
+  b.write("ABC01234", start + 28);
   return b;
 }
 const response = (b: Buffer) => new Response(Bun.gzipSync(b));
@@ -42,7 +60,9 @@ test("hierarchical GET, exact bitmap lookup and differential fields", async () =
   expect(await get("000200000001")).toMatchObject({
     razao_social: "00.020.000 BC",
     data_abertura: "1891-10-23",
-    porte: portes.slice(0, 2),
+    porte: "99",
+    natureza_juridica: "0001",
+    cnae_principal: "9999999",
     simples: true,
     mei: false,
     cep: "012",
@@ -72,9 +92,9 @@ test("exception keys match order and quotient, including letters", async () => {
   );
   expect(await alpha("00000000E08G12")).not.toBeNull();
 });
-test("transport errors, corrupt data, wrong partition and incompatible dictionary throw", async () => {
+test("transport errors, corrupt data, wrong partition and wrong version throw", async () => {
   const wrong = asset();
-  wrong[4] ^= 1;
+  wrong[1] ^= 1;
   for (
     const res of [
       new Response("bad", { status: 404 }),
@@ -93,9 +113,11 @@ import { criarClienteCnpj } from "../src/index";
 test("public endpoint and custom fetch", async () => {
   const { buscarCnpj } = criarClienteCnpj({
     fetch: async (url) => {
-      expect(url).toBe("https://autocomplete.cnpjs.workers.dev/000/00.bin");
+      expect(url).toBe("https://autocomplete-v2.cnpjs.workers.dev/000/00.bin");
       return response(asset());
     },
   });
-  expect(await buscarCnpj("00000000000191")).toMatchObject({ razao_social: "A" });
+  expect(await buscarCnpj("00000000000191")).toMatchObject({
+    razao_social: "A",
+  });
 });

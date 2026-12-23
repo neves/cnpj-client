@@ -1,6 +1,6 @@
 {
   "name": "cnpj-client",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "description": "Consulta de CNPJs ativos no navegador em uma requisição, sem dependências.",
   "type": "module",
   "sideEffects": false,
@@ -17,6 +17,7 @@
     "build": "bun node_modules/typescript/bin/tsc && bun build src/index.ts --target=browser --format=esm --outdir=dist && bun build src/index.ts --target=browser --format=esm --minify --outfile=dist/index.min.js && bun tools/check-size.ts",
     "test": "bun test",
     "prepack": "bun run build",
+    "build:cdn": "bun run build && bun tools/build-cdn.ts",
     "build:site": "bun run build && mkdir -p .pages && cp site/index.html dist/index.min.js .pages/"
   },
   "homepage": "https://neves.github.io/cnpj-client/",

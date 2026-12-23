@@ -4,7 +4,15 @@ Consulte um CNPJ ativo no navegador com uma única requisição HTTP. Módulo ES
 
 [Experimente a demonstração](https://neves.github.io/cnpj-client/) · [Base de CNPJs](https://github.com/neves/cnpj) · [npm](https://www.npmjs.com/package/cnpj-client)
 
-## Instalação
+## Módulo C2 pelo CDN
+
+```js
+import { criarClienteCnpj } from "https://cdn.cnpjs.workers.dev/client.js";
+const { buscarCnpj } = criarClienteCnpj();
+console.log(await buscarCnpj("00.000.000/0001-91"));
+```
+
+## Instalação npm
 
 ```sh
 npm install cnpj-client
@@ -24,8 +32,8 @@ A busca aceita 14 caracteres com ou sem máscara, inclusive ordem alfanumérica 
 
 - O retorno é uma promessa de `CadastroAtivo | null`. CNPJ ausente, inativo, com dígitos verificadores incorretos ou ordem 0000 retorna `null`.
 - Formato inválido gera `TypeError`. Falhas de rede, descompressão e incompatibilidade de dicionário rejeitam a promessa.
-- Requer `fetch`, `TextDecoder` e `DecompressionStream("gzip")`. A URL padrão é `https://autocomplete.cnpjs.workers.dev`. O navegador envia o caminho de uma partição compartilhada e seleciona o registro localmente.
-- Para uma origem própria, passe `criarClienteCnpj({ url, fetch })`. Ambas as opções são independentes. A origem precisa servir o formato C1 com os mesmos dicionários. A API original `criarAutocompleteCnpj(url, fetch)` também retorna a função de consulta diretamente.
+- Requer `fetch`, `TextDecoder` e `DecompressionStream("gzip")`. A URL padrão é `https://autocomplete-v2.cnpjs.workers.dev`. O navegador envia o caminho de uma partição compartilhada e seleciona o registro localmente.
+- Para uma origem própria, passe `criarClienteCnpj({ url, fetch })`. Ambas as opções são independentes. A origem precisa servir o formato C2. A API original `criarAutocompleteCnpj(url, fetch)` também retorna a função de consulta diretamente.
 
 ## Campos de CadastroAtivo
 
@@ -49,4 +57,8 @@ bun run build
 bun run build:site
 ```
 
-O pacote inclui o módulo ESM, a versão minificada e as declarações TypeScript. Ao atualizar a base, sincronize `src/cnpj-autocomplete-codes.ts` com o arquivo gerado pelo [projeto de dados](https://github.com/neves/cnpj). A versão 0.0.1 usa os dicionários de dezembro de 2026.
+O pacote inclui o módulo ESM, a versão minificada e as declarações TypeScript.
+
+## Compatibilidade
+
+O módulo C2 lê porte, natureza jurídica e CNAE diretamente. Novos valores dentro das larguras de cada campo não exigem recompilação. Execute `bun run build:cdn` para gerar o módulo público e os cabeçalhos CORS. Preserve a API pública e a origem de dados das versões anteriores. O npm 0.0.1 usa a origem C1 original. Consulte o [formato C2](https://github.com/neves/cnpj/blob/main/docs/autocomplete-format.md).
