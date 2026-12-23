@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="pt-BR">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>cnpj-client · Consulta de CNPJ</title>
+  <style>
+  * {
+    box-sizing: border-box;
+  }
+  body {
+    margin: 0;
+    background: #f3f6f1;
+    color: #132f29;
+    font: 17px/1.5 system-ui;
+  }
+  main {
+    max-width: 720px;
+    margin: auto;
+    padding: 7vh 22px;
+  }
+  nav,
+  form {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+  nav {
+    margin-bottom: 8vh;
+  }
+  b {
+    margin-right: auto;
+    font: 700 19px monospace;
+  }
+  a {
+    color: #12624e;
+  }
+  h1 {
+    font-size: clamp(32px,6vw,50px);
+    letter-spacing: -.045em;
+    line-height: 1.1;
+    margin-bottom: 12px;
+  }
+  p {
+    color: #52645e;
+  }
+  input,
+  button {
+    font: inherit;
+    padding: 14px;
+    border: 1px solid #acc4b8;
+    border-radius: 8px;
+  }
+  input {
+    flex: 1;
+    min-width: 0;
+  }
+  button {
+    background: #125d49;
+    color: white;
+    cursor: pointer;
+    border: none;
+  }
+  dl {
+    background: white;
+    border-radius: 12px;
+    padding: 0 20px;
+  }
+  dt {
+    font-size: 13px;
+    color: #52645e;
+    padding-top: 12px;
+  }
+  dd {
+    margin: 0;
+    padding-bottom: 12px;
+    border-bottom: 1px solid #e1ebe3;
+    overflow-wrap: anywhere;
+  }
+  dd:last-child {
+    border: none;
+  }
+  code {
+    font-size: 14px;
+  }
+  form {
+    gap: 8px;
+    margin: 28px 0 12px;
+  }
+  @media (max-width:420px) {
+    form {
+      align-items: stretch;
+      flex-direction: column;
+    }
+  }
+  </style>
+  <main>
+<nav><b>cnpj-client</b><a href="https://github.com/neves/cnpj-client">GitHub</a><a href="https://www.npmjs.com/package/cnpj-client">npm</a></nav>
+<h1>Consulte um CNPJ ativo</h1>
+<p>Dados abertos da Receita Federal. Uma requisição, com busca no navegador.</p>
+<form><input aria-label="CNPJ" required value="00.000.000/0001-91" maxlength="18" spellcheck="false"><button>Consultar</button></form>
+<output aria-live="polite"></output><dl></dl>
+<code>npm install cnpj-client</code>
+  </main>
+  <script type="module">
+  import { criarClienteCnpj } from "./index.min.js";
+  const { buscarCnpj } = criarClienteCnpj();
+  const form = document.querySelector("form"),
+    status = document.querySelector("output"),
+    list = document.querySelector("dl");
+  const labels = {
+    razao_social: "Razão social",
+    nome_fantasia: "Nome fantasia",
+    data_abertura: "Abertura",
+    natureza_juridica: "Natureza jurídica",
+    porte: "Porte",
+    matriz_filial: "Tipo",
+    cnae_principal: "CNAE principal",
+    simples: "Simples Nacional",
+    mei: "MEI",
+    cep: "CEP",
+    numero: "Número",
+    complemento: "Complemento",
+  };
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    const input = form.querySelector("input"),
+      button = form.querySelector("button");
+    button.disabled = input.disabled = true;
+    list.replaceChildren();
+    status.textContent = "Consultando…";
+    try {
+      const row = await buscarCnpj(input.value.trim());
+      status.textContent = row
+        ? "Cadastro ativo"
+        : "Nenhum cadastro ativo encontrado. Confira o CNPJ.";
+      if (row) {
+        for (const [key, label] of Object.entries(labels)) {
+          const dt = document.createElement("dt"),
+            dd = document.createElement("dd"),
+            v = row[key];
+          dt.textContent = label;
+          dd.textContent = key === "matriz_filial"
+            ? (v === "1" ? "Matriz" : "Filial")
+            : v === null
+            ? "—"
+            : typeof v === "boolean"
+            ? (v ? "Sim" : "Não")
+            : v;
+          list.append(dt, dd);
+        }
+      }
+    } catch (err) {
+      status.textContent = err.message === "CNPJ inválido"
+        ? "Confira o formato do CNPJ."
+        : "Consulta indisponível. Tente novamente.";
+    } finally {
+      button.disabled = input.disabled = false;
+    }
+  };
+  </script>
+</html>

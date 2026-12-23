@@ -1,0 +1,52 @@
+# cnpj-client
+
+Consulte um CNPJ ativo no navegador com uma única requisição HTTP. Módulo ESM com tipos TypeScript, sem dependências de execução.
+
+[Experimente a demonstração](https://neves.github.io/cnpj-client/) · [Base de CNPJs](https://github.com/neves/cnpj) · [npm](https://www.npmjs.com/package/cnpj-client)
+
+## Instalação
+
+```sh
+npm install cnpj-client
+```
+
+## Uso
+
+```ts
+import { criarClienteCnpj } from "cnpj-client";
+
+const { buscarCnpj } = criarClienteCnpj();
+const cadastro = await buscarCnpj("00.000.000/0001-91");
+console.log(cadastro?.razao_social);
+```
+
+A busca aceita 14 caracteres com ou sem máscara, inclusive ordem alfanumérica com raiz numérica, ou os 12 primeiros dígitos. Dados da Receita Federal com situação cadastral 02 na competência publicada. A consulta é exata e não pesquisa por nome.
+
+- O retorno é uma promessa de `CadastroAtivo | null`. CNPJ ausente, inativo, com dígitos verificadores incorretos ou ordem 0000 retorna `null`.
+- Formato inválido gera `TypeError`. Falhas de rede, descompressão e incompatibilidade de dicionário rejeitam a promessa.
+- Requer `fetch`, `TextDecoder` e `DecompressionStream("gzip")`. A URL padrão é `https://autocomplete.cnpjs.workers.dev`. O navegador envia o caminho de uma partição compartilhada e seleciona o registro localmente.
+- Para uma origem própria, passe `criarClienteCnpj({ url, fetch })`. Ambas as opções são independentes. A origem precisa servir o formato C1 com os mesmos dicionários. A API original `criarAutocompleteCnpj(url, fetch)` também retorna a função de consulta diretamente.
+
+## Campos de CadastroAtivo
+
+| Campo | Representação |
+|---|---|
+| `razao_social` | Nome empresarial |
+| `porte` | Código de dois dígitos |
+| `data_abertura` | Início das atividades do estabelecimento em AAAA-MM-DD ou `null` |
+| `natureza_juridica` | Código de quatro dígitos |
+| `matriz_filial` | Código da Receita, `"1"` para matriz ou `"2"` para filial |
+| `cnae_principal` | Código de sete dígitos |
+| `nome_fantasia`, `cep`, `numero`, `complemento` | Texto ou `null`, preservando zeros à esquerda |
+| `simples`, `mei` | Booleanos ou `null` se a raiz não aparece na tabela Simples |
+
+## Desenvolvimento
+
+```sh
+bun install --frozen-lockfile
+bun test
+bun run build
+bun run build:site
+```
+
+O pacote inclui o módulo ESM, a versão minificada e as declarações TypeScript. Ao atualizar a base, sincronize `src/cnpj-autocomplete-codes.ts` com o arquivo gerado pelo [projeto de dados](https://github.com/neves/cnpj). A versão 0.0.1 usa os dicionários de dezembro de 2026.

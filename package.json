@@ -1,0 +1,35 @@
+{
+  "name": "cnpj-client",
+  "version": "0.0.1",
+  "description": "Consulta de CNPJs ativos no navegador em uma requisição, sem dependências.",
+  "type": "module",
+  "sideEffects": false,
+  "files": ["dist/index.js", "dist/index.min.js", "dist/index.d.ts"],
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "bun node_modules/typescript/bin/tsc && bun build src/index.ts --target=browser --format=esm --outdir=dist && bun build src/index.ts --target=browser --format=esm --minify --outfile=dist/index.min.js && bun tools/check-size.ts",
+    "test": "bun test",
+    "prepack": "bun run build",
+    "build:site": "bun run build && mkdir -p .pages && cp site/index.html dist/index.min.js .pages/"
+  },
+  "homepage": "https://neves.github.io/cnpj-client/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/neves/cnpj-client.git"
+  },
+  "bugs": "https://github.com/neves/cnpj-client/issues",
+  "keywords": ["cnpj", "brasil", "receita-federal", "typescript", "browser"],
+  "publishConfig": {
+    "access": "public"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3"
+  }
+}

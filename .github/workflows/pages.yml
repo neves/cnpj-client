@@ -1,0 +1,28 @@
+name: Publicar demonstração
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency: pages
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: github-pages
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - run: bun install --frozen-lockfile
+      - run: bun test
+      - run: bun run build:site
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: .pages
+      - uses: actions/deploy-pages@v4
