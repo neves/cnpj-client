@@ -4,18 +4,20 @@ Consulte um CNPJ ativo no navegador com uma única requisição HTTP. Módulo ES
 
 [Experimente a demonstração](https://neves.github.io/cnpj-client/) · [Base de CNPJs](https://github.com/neves/cnpj) · [npm](https://www.npmjs.com/package/cnpj-client)
 
-## Módulo C2 pelo CDN
+## Módulo público
 
 ```js
-import { criarClienteCnpj } from "https://cdn.cnpjs.workers.dev/client.js";
+import { criarClienteCnpj } from "https://autocomplete.cnpjs.workers.dev/client.js";
 const { buscarCnpj } = criarClienteCnpj();
 console.log(await buscarCnpj("00.000.000/0001-91"));
 ```
 
 ## Instalação npm
 
+A versão local 0.0.3 lê C5. Até a publicação do módulo e dos dados C5, use uma origem local compatível para testar os contatos.
+
 ```sh
-npm install cnpj-client
+npm install cnpj-client@0.0.3
 ```
 
 ## Uso
@@ -32,8 +34,8 @@ A busca aceita 14 caracteres com ou sem máscara, inclusive ordem alfanumérica 
 
 - O retorno é uma promessa de `CadastroAtivo | null`. CNPJ ausente, inativo, com dígitos verificadores incorretos ou ordem 0000 retorna `null`.
 - Formato inválido gera `TypeError`. Falhas de rede, descompressão e incompatibilidade de dicionário rejeitam a promessa.
-- Requer `fetch`, `TextDecoder` e `DecompressionStream("gzip")`. A URL padrão é `https://autocomplete-v2.cnpjs.workers.dev`. O navegador envia o caminho de uma partição compartilhada e seleciona o registro localmente.
-- Para uma origem própria, passe `criarClienteCnpj({ url, fetch })`. Ambas as opções são independentes. A origem precisa servir o formato C2. A API original `criarAutocompleteCnpj(url, fetch)` também retorna a função de consulta diretamente.
+- Requer `fetch`, `TextDecoder` e `DecompressionStream("gzip")`. A URL padrão é `https://autocomplete.cnpjs.workers.dev`. O navegador envia o caminho de uma partição compartilhada e seleciona o registro localmente.
+- Para uma origem própria, passe `criarClienteCnpj({ url, fetch })`. Ambas as opções são independentes. A origem precisa servir o formato C5. A API original `criarAutocompleteCnpj(url, fetch)` também retorna a função de consulta diretamente.
 
 ## Campos de CadastroAtivo
 
@@ -45,7 +47,10 @@ A busca aceita 14 caracteres com ou sem máscara, inclusive ordem alfanumérica 
 | `natureza_juridica` | Código de quatro dígitos |
 | `matriz_filial` | Código da Receita, `"1"` para matriz ou `"2"` para filial |
 | `cnae_principal` | Código de sete dígitos |
-| `nome_fantasia`, `cep`, `numero`, `complemento` | Texto ou `null`, preservando zeros à esquerda |
+| `nome_fantasia`, `numero`, `complemento` | Texto ou `null`, preservando zeros à esquerda |
+| `cep` | Oito dígitos com zeros à esquerda ou `null` para CEP ausente ou igual a zero |
+| `email` | Primeiro endereço reconhecido em minúsculas ou `null` |
+| `telefone_1`, `telefone_2` | DDD e número juntos em dez dígitos ou `null`. O segundo retorna `null` quando igual ao primeiro. |
 | `simples`, `mei` | Booleanos ou `null` se a raiz não aparece na tabela Simples |
 
 ## Desenvolvimento
@@ -61,4 +66,4 @@ O pacote inclui o módulo ESM, a versão minificada e as declarações TypeScrip
 
 ## Compatibilidade
 
-O módulo C2 lê porte, natureza jurídica e CNAE diretamente. Novos valores dentro das larguras de cada campo não exigem recompilação. Execute `bun run build:cdn` para gerar o módulo público e os cabeçalhos CORS. Preserve a API pública e a origem de dados das versões anteriores. O npm 0.0.1 usa a origem C1 original. Consulte o [formato C2](https://github.com/neves/cnpj/blob/main/docs/autocomplete-format.md).
+C5 rejeita os arquivos C3. A lista de dez domínios é fixa e endereços fora dela são armazenados por inteiro. Os contatos vêm dos cadastros e não passam por verificação de titularidade ou disponibilidade. Execute `bun run build` para gerar `dist/index.min.js`. O projeto cnpj publica esse módulo junto com os dados. Consulte o [formato C5](https://github.com/neves/cnpj/blob/main/docs/autocomplete-format.md).

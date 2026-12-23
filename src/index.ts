@@ -10,17 +10,19 @@ export interface CadastroAtivo {
   numero: string | null;
   complemento: string | null;
   simples: boolean | null;
+  email: string | null;
+  telefone_1: string | null;
+  telefone_2: string | null;
   mei: boolean | null;
 }
+// IDs are part of the C5 file format.
+const domains =
+  "gmail.com|hotmail.com|yahoo.com.br|outlook.com|terra.com.br|uol.com.br|icloud.com|bol.com.br|contabilizei.com.br|maismei.com.br"
+    .split("|");
 const text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 function check(ok: unknown): asserts ok {
-  if (!ok) throw Error("Asset de CNPJ inválido ou incompatível");
+  if (!ok) throw Error("Asset inválido");
 }
-function flag(n: number) {
-  check(n < 3);
-  return n === 2 ? null : n === 1;
-}
-
 function lookup(
   buffer: ArrayBuffer,
   id: string,
@@ -30,13 +32,13 @@ function lookup(
 ): CadastroAtivo | null {
   const b = new Uint8Array(buffer), view = new DataView(buffer);
   check(
-    b.length >= 633 && b[0] === 67 && b[1] === 50 &&
+    b.length >= 637 && b[0] === 67 && b[1] === 53 &&
       view.getUint16(2, true) === file,
   );
   const n = view.getUint16(4, true), primary = view.getUint16(6, true);
-  // 8 header bytes, 5,000 presence bits, then five bytes per exceptional order.
-  const start = 633 + 5 * (n - primary);
-  check(primary <= 5000 && primary <= n && start + 14 * n <= b.length);
+  // 8 header bytes, 5,026 presence bits padded to 629 bytes, then five bytes per exceptional order.
+  const start = 637 + 5 * (n - primary);
+  check(primary <= 5026 && primary <= n && start + 13 * n <= b.length);
   let i = 0;
   if (order === 1) {
     if (!(b[8 + (q >> 3)] & (1 << (q & 7)))) return null;
@@ -44,7 +46,7 @@ function lookup(
     check(i < primary);
   } else {
     for (i = primary; i < n; i++) {
-      const pos = 633 + 5 * (i - primary);
+      const pos = 637 + 5 * (i - primary);
       if (
         view.getUint32(pos, true) + b[pos + 4] * 2 ** 32 === q * 2 ** 21 + order
       ) break;
@@ -56,27 +58,42 @@ function lookup(
   for (let j = 0; j <= i; j++) {
     days = (days + b[start + j] + 256 * b[start + n + j]) & 65535;
   }
-  const f = col(2), p = col(3), j = col(4) + 256 * col(5);
-  const main = col(6) + 256 * col(7) + 65536 * (col(8) >> 7);
-  const sub = col(8) & 127;
-  check(p < 100 && j < 10000 && main < 100000 && sub < 100);
-  // Length zero means null. One denotes a present, empty string.
-  let lens = start + 9 * n, at = lens + 5 * n;
-  const values: (string | null)[] = [];
-  for (let k = 0; k < 5; k++) {
-    let from = at;
-    for (let r = 0; r < n; r++) {
-      if (r === i) from = at;
-      const len = b[lens + r];
-      if (len) at += len - 1;
+  const flags = col(2), state = flags & 7, p = [0, 1, 3, 5][flags >> 3 & 3];
+  check(state < 5);
+  // Prefix 511 is reserved for nature 8885. Recompute the check digit.
+  let nature = col(3) + ((flags & 64) << 2);
+  if (nature === 511) nature = 888;
+  const r = (4 * Math.floor(nature / 100) + 3 * (Math.floor(nature / 10) % 10) +
+    2 * (nature % 10)) % 11;
+  const j = nature * 10 + (r < 2 ? 0 : 11 - r);
+  const cnae = col(4) + 256 * col(5) + 65536 * col(6);
+  check(cnae < 10000000);
+  let at = start + 13 * n;
+  // Each field has a separate UTF-8 block, in column order.
+  const read = (k: number, fn: (x: number) => number = (x) => x) => {
+    let v: string | null = null;
+    for (let row = 0; row < n; row++) {
+      const len = fn(b[start + k * n + row]);
+      if (row === i && len) v = text.decode(b.subarray(at, at + len));
+      at += len;
     }
-    const len = b[lens + i];
-    values.push(len ? text.decode(b.subarray(from, from + len - 1)) : null);
-    lens += n;
+    return v;
+  };
+  const name = read(7) ?? "",
+    nome_fantasia = read(8),
+    cep = read(12, (x) => x & 32 ? 8 : 0),
+    numero = read(9),
+    complemento = read(10);
+  let email = read(11, (x) => x & 63);
+  if (email && !(col(11) & 64)) {
+    const domain = domains[col(12) & 31];
+    check(!!domain);
+    email += "@" + domain;
   }
-  const [name, nome_fantasia, cep, numero, complemento] = values;
-  check(at === b.length && name !== null);
-  const prefix = f & 128
+  const telefone_1 = read(12, (x) => x & 64 ? 10 : 0),
+    telefone_2 = read(12, (x) => x & 128 ? 10 : 0);
+  check(at === b.length);
+  const prefix = flags & 128
     ? id.slice(0, 2) + "." + id.slice(2, 5) + "." + id.slice(5, 8) + " "
     : "";
   return {
@@ -89,14 +106,17 @@ function lookup(
         0,
         10,
       ),
-    matriz_filial: f & 16 ? "2" : "1",
-    cnae_principal: String(main * 100 + sub).padStart(7, "0"),
+    matriz_filial: flags & 32 ? "2" : "1",
+    cnae_principal: String(cnae).padStart(7, "0"),
     nome_fantasia,
     cep,
     numero,
     complemento,
-    simples: flag((f >> 2) & 3),
-    mei: flag(f & 3),
+    email,
+    telefone_1,
+    telefone_2,
+    simples: state === 4 ? null : !!(state & 2),
+    mei: state === 4 ? null : !!(state & 1),
   };
 }
 
@@ -122,7 +142,7 @@ export function criarAutocompleteCnpj(
       }
       if (sum * 10 % 11 % 10 !== +id[i]) return null;
     }
-    const file = (root + 7919 * (order - 1)) % 20000;
+    const file = (root + 7919 * (order - 1)) % 19900;
     const path = String(file).padStart(5, "0");
     const res = await obter(
       base.replace(/\/$/, "") + "/" + path.slice(0, 3) + "/" + path.slice(3) +
@@ -138,14 +158,14 @@ export function criarAutocompleteCnpj(
       await new Response(stream).arrayBuffer(),
       id,
       file,
-      Math.floor(root / 20000),
+      Math.floor(root / 19900),
       order,
     );
   };
 }
 
 export interface OpcoesCnpj {
-  /** Origem dos assets C2. O padrão usa a base pública. */
+  /** Origem dos assets C5. O padrão usa a base pública. */
   url?: string;
   fetch?: typeof globalThis.fetch;
 }
@@ -153,7 +173,7 @@ export interface OpcoesCnpj {
 /** Consulta o cadastro de um estabelecimento ativo por CNPJ exato. */
 export function criarClienteCnpj(opcoes: OpcoesCnpj = {}) {
   const buscarCnpj = criarAutocompleteCnpj(
-    opcoes.url ?? "https://autocomplete-v2.cnpjs.workers.dev",
+    opcoes.url ?? "https://autocomplete.cnpjs.workers.dev",
     opcoes.fetch,
   );
   return { buscarCnpj };
