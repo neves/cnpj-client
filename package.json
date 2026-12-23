@@ -21,7 +21,7 @@
     "build": "bun node_modules/typescript/bin/tsc && bun build src/index.ts --target=browser --format=esm --outdir=dist && bun build src/index.ts --target=browser --format=esm --minify --outfile=dist/index.min.js && bun tools/check-size.ts",
     "test": "bun test",
     "prepack": "bun run build",
-    "build:site": "bun run build && mkdir -p .pages && cp site/index.html dist/index.min.js .pages/"
+    "build:site": "bun run build && bun tools/build-site.ts"
   },
   "homepage": "https://neves.github.io/cnpj-client/",
   "repository": {
