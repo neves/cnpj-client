@@ -1,7 +1,7 @@
 {
   "name": "cnpj-client",
-  "version": "0.0.3",
-  "description": "Consulta de CNPJs ativos no navegador em uma requisição, sem dependências.",
+  "version": "0.0.4",
+  "description": "Consulta de CNPJs ativos e não ativos no navegador, sem dependências.",
   "type": "module",
   "sideEffects": false,
   "files": [
