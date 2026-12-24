@@ -7,7 +7,18 @@
   "files": [
     "dist/index.js",
     "dist/index.min.js",
-    "dist/index.d.ts"
+    "dist/index.d.ts",
+    "dist/autocomplete.js",
+    "dist/autocomplete.d.ts",
+    "dist/resumo.js",
+    "dist/resumo.d.ts",
+    "dist/validacao.js",
+    "dist/validacao.d.ts",
+    "dist/2026-12.js",
+    "dist/2026-12.d.ts",
+    "dist/campos.d.ts",
+    "dist/existencia.js",
+    "dist/existencia.d.ts"
   ],
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -15,10 +26,30 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./autocomplete": {
+      "types": "./dist/autocomplete.d.ts",
+      "import": "./dist/autocomplete.js"
+    },
+    "./resumo": {
+      "types": "./dist/resumo.d.ts",
+      "import": "./dist/resumo.js"
+    },
+    "./validacao": {
+      "types": "./dist/validacao.d.ts",
+      "import": "./dist/validacao.js"
+    },
+    "./2026-12": {
+      "types": "./dist/2026-12.d.ts",
+      "import": "./dist/2026-12.js"
+    },
+    "./existencia": {
+      "types": "./dist/existencia.d.ts",
+      "import": "./dist/existencia.js"
     }
   },
   "scripts": {
-    "build": "bun node_modules/typescript/bin/tsc && bun build src/index.ts --target=browser --format=esm --outdir=dist && bun build src/index.ts --target=browser --format=esm --minify --outfile=dist/index.min.js && bun tools/check-size.ts",
+    "build": "bun node_modules/typescript/bin/tsc && bun tools/build.ts && bun tools/check-size.ts",
     "test": "bun test",
     "prepack": "bun run build",
     "build:site": "bun run build && bun tools/build-site.ts"

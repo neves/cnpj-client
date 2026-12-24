@@ -71,3 +71,19 @@ O pacote inclui o módulo ESM, a versão minificada e as declarações TypeScrip
 ## Compatibilidade
 
 C5 rejeita os arquivos C3. A lista de dez domínios é fixa e endereços fora dela são armazenados por inteiro. Os contatos vêm dos cadastros e não passam por verificação de titularidade ou disponibilidade. Execute `bun run build` para gerar `dist/index.min.js`. O Worker autocomplete publica esse módulo e os dicionários. Os binários ficam nos Workers ativos e inativos. Consulte o [formatos C5 e C6](https://github.com/neves/cnpj/blob/main/docs/autocomplete-format.md).
+
+## Consulta de existência
+
+```ts
+const api = criarClienteCnpj();
+await api.existeCnpjAtivo("00.000.000/0001-91"); // true
+await api.existeCnpjInativo("00.000.000/0001-91"); // false
+```
+
+Para ordem 0001, cada método pede um byte por HTTP Range em
+`https://r2.cnpj.dpdns.org` (opção `urlBitmaps`). Para ordens numéricas de 0002 a 9999,
+a consulta lê oito bytes do diretório de `ativas-filiais.bin` ou
+`inativas-filiais.bin` e, se houver registros, lê o intervalo do prefixo.
+Ordens alfanuméricas consultam o cadastro da base correspondente. Inativo inclui toda situação diferente
+de 02. Um CNPJ ausente retorna false nos dois métodos. Falhas HTTP rejeitam
+a promessa.

@@ -232,3 +232,45 @@ test("C6 reads status, reason and date and falls back only after a miss", async 
   data[633 + 26] = 66;
   await expect(client.buscarCnpjInativo("00000000000191")).rejects.toThrow();
 });
+
+test("bitmaps de ordem 0001 consultam um byte e validam os DVs", async () => {
+  const urls: string[] = [];
+  const api = criarClienteCnpj({
+    urlBitmaps: "https://teste/",
+    fetch: async (url, init) => {
+      urls.push(String(url));
+      expect(new Headers(init?.headers).get("Range")).toBe("bytes=1-1");
+      return new Response(new Uint8Array([2]), { status: 206 });
+    },
+  });
+  expect(await api.existeCnpjAtivo("000000090001")).toBe(true);
+  expect(await api.existeCnpjInativo("000000080001")).toBe(false);
+  expect(await api.existeCnpjAtivo("00000009000101")).toBe(false);
+  expect(urls).toEqual(["https://teste/ativas.bitmap", "https://teste/inativas.bitmap"]);
+});
+
+test("não interpreta arquivo inteiro como um byte", async () => {
+  const api = criarClienteCnpj({ fetch: async () => new Response("x") });
+  await expect(api.existeCnpjAtivo("000000090001")).rejects.toThrow();
+});
+
+test("filiais usam ordem decimal, diretório e sufixo sem os DVs", async () => {
+  const chamadas: string[] = [];
+  const api = criarClienteCnpj({
+    fetch: async (url, init) => {
+      const range = new Headers(init?.headers).get("Range");
+      chamadas.push(String(url).split("/").pop() + " " + range);
+      const dir = Buffer.alloc(8);
+      dir.writeUInt32LE(400004, 0);
+      dir.writeUInt32LE(String(url).endsWith("/inativas-filiais.bin") ? 400004 : 400007, 4);
+      return new Response(range === "bytes=4-11" ? dir : Uint8Array.of(10, 0, 0), { status: 206 });
+    },
+  });
+  expect(await api.existeCnpjAtivo("000010000010")).toBe(true);
+  expect(await api.existeCnpjInativo("000010000010")).toBe(false);
+  expect(chamadas).toEqual([
+    "ativas-filiais.bin bytes=4-11",
+    "ativas-filiais.bin bytes=400004-400006",
+    "inativas-filiais.bin bytes=4-11",
+  ]);
+});
