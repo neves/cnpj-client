@@ -25,7 +25,7 @@ const counts = await Promise.all(
 for (const [token, count] of counts) html = html.replace(token, count);
 await mkdir(dir, { recursive: true });
 await copyFile("site/favicon.ico", dir + "/favicon.ico");
-for (const name of ["autocomplete", "existencia", "resumo", "validacao", "2026-12"]) {
+for (const name of ["autocomplete", "resumo", "validacao", "2026-12"]) {
   await copyFile("dist/" + name + ".js", dir + "/" + name + ".js");
 }
 await copyFile("dist/index.min.js", dir + "/" + bundle);

@@ -2,7 +2,6 @@ import { gzipSync } from "node:zlib";
 for (const name of [
   "index",
   "autocomplete",
-  "existencia",
   "resumo",
   "validacao",
   "2026-12",
@@ -17,7 +16,7 @@ for (const name of [
         name: "features",
         setup(build) {
           build.onResolve(
-            { filter: /^\.\/(autocomplete|existencia|resumo|2026-12)\.js$/ },
+            { filter: /^\.\/(autocomplete|resumo|2026-12)\.js$/ },
             ({ path }) => ({ path, external: true }),
           );
         },

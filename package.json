@@ -1,6 +1,6 @@
 {
   "name": "cnpj-client",
-  "version": "0.0.4",
+  "version": "0.3.0",
   "description": "Consulta de CNPJs ativos e não ativos no navegador, sem dependências.",
   "type": "module",
   "sideEffects": false,
@@ -16,9 +16,7 @@
     "dist/validacao.d.ts",
     "dist/2026-12.js",
     "dist/2026-12.d.ts",
-    "dist/campos.d.ts",
-    "dist/existencia.js",
-    "dist/existencia.d.ts"
+    "dist/campos.d.ts"
   ],
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -42,10 +40,6 @@
     "./2026-12": {
       "types": "./dist/2026-12.d.ts",
       "import": "./dist/2026-12.js"
-    },
-    "./existencia": {
-      "types": "./dist/existencia.d.ts",
-      "import": "./dist/existencia.js"
     }
   },
   "scripts": {

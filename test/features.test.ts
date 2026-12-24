@@ -11,19 +11,22 @@ test("validação exige os DVs, consulta aceita a chave numérica de 12 dígitos
     "lixo",
   ])
     expect(validarCnpj(input)).toBe(false);
-  const api = criarClienteCnpj();
-  await expect(api.buscarResumoCnpj("00000000000191")).rejects.toThrow(
-    "indice",
-  );
+  const api = criarClienteCnpj({
+    fetch: async url => {
+      expect(url).toBe("https://r2.cnpj.dpdns.org/2026-12/cnpj.bin");
+      return new Response(new Uint8Array(1024), { status: 206 });
+    },
+  });
+  expect(await api.buscarResumoCnpj("00000000000191")).toBeNull();
 });
 
 test("consulta resumida usa só a página solicitada e respeita fetch", async () => {
   let calls = 0;
   const api = criarClienteCnpj({
-    indice: "https://example.test/pages.bin",
+    indice: "https://example.test/cnpj.bin",
     fetch: async (url, init) => {
       calls++;
-      expect(url).toBe("https://example.test/pages.bin");
+      expect(url).toBe("https://example.test/cnpj.bin");
       expect(new Headers(init?.headers).get("Range")).toBe("bytes=0-1023");
       return new Response(new Uint8Array(1024), {
         status: 206,
@@ -45,7 +48,7 @@ test("índice local e rejeição de resposta inválida", async () => {
   });
   expect(await local("00000000000191")).toBeNull();
   const bad = criarResumoCnpj({
-    indice: "pages.bin",
+    indice: "cnpj.bin",
     fetch: async () => new Response("ignored"),
   });
   await expect(bad("00000000000191")).rejects.toThrow("Intervalo");

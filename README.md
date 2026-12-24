@@ -4,6 +4,57 @@ Consulte CNPJs ativos e não ativos no navegador com uma requisição HTTP por b
 
 [Experimente a demonstração](https://neves.github.io/cnpj-client/) · [Base de CNPJs](https://github.com/neves/cnpj) · [npm](https://www.npmjs.com/package/cnpj-client)
 
+## Cliente unificado
+
+A versão 0.3.0 reúne validação, autocomplete e resumo. Para testar esta árvore,
+execute `bun install --frozen-lockfile` e `bun run build`. Sirva a pasta
+`dist/` por HTTP e importe `./index.js` no navegador.
+
+```js
+import { criarClienteCnpj, validarCnpj } from "./index.js";
+
+const id = "00.000.000/0001-91";
+const api = criarClienteCnpj({ indice: "/2026-12/cnpj.bin" });
+if (validarCnpj(id)) {
+  const resumo = await api.buscarResumoCnpj(id);
+  console.log(resumo?.situacao_cadastral);
+  if (resumo?.situacao_cadastral === "02") {
+    console.log((await api.buscarCnpj(id))?.razao_social);
+  }
+}
+```
+
+O cliente carrega cada recurso no primeiro uso. Por padrão, `buscarResumoCnpj` usa o índice de dezembro de 2026 em
+`https://r2.cnpj.dpdns.org/2026-12/cnpj.bin`. Para trocar a origem, passe
+`indice` com uma URL ou um `File` da mesma competência. A URL do exemplo é relativa
+ao seu site. Hospede o objeto com suporte a HTTP Range, sem recompressão.
+O resumo lê 1.024 bytes por consulta válida após carregar o módulo e as
+tabelas mensais. Com um arquivo local, os dados do arquivo ficam no navegador.
+
+| Recurso | Importação direta | Exportação |
+| --- | --- | --- |
+| Validação de formato e DVs | `cnpj-client/validacao` | `validarCnpj(id)` |
+| Cadastro C5/C6 | `cnpj-client/autocomplete` | `criarClienteCnpj(opcoes)` |
+| Resumo por URL ou arquivo | `cnpj-client/resumo` | `criarResumoCnpj({ indice })` |
+
+Para usar uma única função sem instalar o pacote, importe o arquivo de
+mesmo nome na pasta publicada. Por exemplo, `import { validarCnpj } from
+"./validacao.js"`. O validador exige os dois DVs e devolve um booleano.
+```js
+import { criarResumoCnpj } from "cnpj-client/resumo";
+
+const buscar = criarResumoCnpj({ indice: "/2026-12/cnpj.bin" });
+const resumo = await buscar("00000000000191");
+```
+
+Use `resumo !== null` para verificar a presença de uma chave válida e `resumo?.situacao_cadastral === "02"` para verificar se está ativa.
+
+Para ativos, o resumo inclui situação 02, abertura, porte, natureza,
+matriz/filial, CNAE, CEP, telefones, Simples e MEI. Para os demais, inclui
+situação, motivo e data da situação. Uma chave ausente retorna `null`.
+Use o autocomplete para obter nomes, endereço e e-mail. As bases públicas
+do autocomplete podem ter competência diferente do arquivo local.
+
 ## Módulo público
 
 ```js
@@ -21,7 +72,7 @@ A versão 0.0.4 usa 20.000 partições por base. Atualize os clientes anteriores
 - `buscarCnpjCompleto` consulta ativos e, em caso de ausência, não ativos. Para configurar as duas origens, use `criarClienteCnpj({url, urlInativos})`.
 
 ```sh
-npm install cnpj-client@0.0.4
+npm install cnpj-client@0.3.0
 ```
 
 ## Uso
@@ -66,24 +117,12 @@ bun run build
 bun run build:site
 ```
 
-O pacote inclui o módulo ESM, a versão minificada e as declarações TypeScript.
+Após o build, execute `node tools/check-imports.mjs` com Node 24 ou superior
+para verificar o carregamento sob demanda. Ao publicar por conta própria,
+mantenha os arquivos JS gerados lado a lado. Para atualizar o decoder e as
+tabelas de dezembro a partir do projeto vizinho, execute
+`bun tools/sync-indice.ts` antes do build.
 
 ## Compatibilidade
 
 C5 rejeita os arquivos C3. A lista de dez domínios é fixa e endereços fora dela são armazenados por inteiro. Os contatos vêm dos cadastros e não passam por verificação de titularidade ou disponibilidade. Execute `bun run build` para gerar `dist/index.min.js`. O Worker autocomplete publica esse módulo e os dicionários. Os binários ficam nos Workers ativos e inativos. Consulte o [formatos C5 e C6](https://github.com/neves/cnpj/blob/main/docs/autocomplete-format.md).
-
-## Consulta de existência
-
-```ts
-const api = criarClienteCnpj();
-await api.existeCnpjAtivo("00.000.000/0001-91"); // true
-await api.existeCnpjInativo("00.000.000/0001-91"); // false
-```
-
-Para ordem 0001, cada método pede um byte por HTTP Range em
-`https://r2.cnpj.dpdns.org` (opção `urlBitmaps`). Para ordens numéricas de 0002 a 9999,
-a consulta lê oito bytes do diretório de `ativas-filiais.bin` ou
-`inativas-filiais.bin` e, se houver registros, lê o intervalo do prefixo.
-Ordens alfanuméricas consultam o cadastro da base correspondente. Inativo inclui toda situação diferente
-de 02. Um CNPJ ausente retorna false nos dois métodos. Falhas HTTP rejeitam
-a promessa.

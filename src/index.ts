@@ -1,4 +1,4 @@
-import type { OpcoesExistencia as Bases } from "./existencia.js";
+import type { OpcoesCnpj as Bases } from "./autocomplete.js";
 import type { OpcoesResumo } from "./resumo.js";
 export type { CadastroAtivo, CadastroInativo } from "./autocomplete.js";
 export type { Competencia, ResumoCnpj, OpcoesResumo } from "./resumo.js";
@@ -36,29 +36,17 @@ export function criarClienteCnpj(opcoes: OpcoesCnpj = {}) {
     const mod = await import("./autocomplete.js");
     return (bases ??= mod.criarClienteCnpj(opcoes));
   };
-  let bitmaps:
-    | ReturnType<typeof import("./existencia.js").criarExistenciaCnpj>
-    | undefined;
-  const existencia = async () => {
-    const mod = await import("./existencia.js");
-    return (bitmaps ??= mod.criarExistenciaCnpj(opcoes));
-  };
-  const resumo = opcoes.indice
-    ? criarResumoCnpj({ ...opcoes, indice: opcoes.indice })
-    : undefined;
+  const resumo = criarResumoCnpj({
+    ...opcoes,
+    indice: opcoes.indice ?? "https://r2.cnpj.dpdns.org/2026-12/cnpj.bin",
+  });
   return {
     buscarCnpj: async (id: string) => (await carregar()).buscarCnpj(id),
     buscarCnpjInativo: async (id: string) =>
       (await carregar()).buscarCnpjInativo(id),
     buscarCnpjCompleto: async (id: string) =>
       (await carregar()).buscarCnpjCompleto(id),
-    existeCnpjAtivo: async (id: string) =>
-      (await existencia()).existeCnpjAtivo(id),
-    existeCnpjInativo: async (id: string) =>
-      (await existencia()).existeCnpjInativo(id),
     async buscarResumoCnpj(id: string) {
-      if (!resumo)
-        throw TypeError("Informe indice com a URL ou o arquivo pages.bin");
       return resumo(id);
     },
   };

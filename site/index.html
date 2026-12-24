@@ -113,12 +113,27 @@
   li code { flex: none; padding-top: 2px; }
   details button { margin: 8px 0 16px; padding: 8px 14px; }
   pre { padding: 16px; background: #e4ede6; border-radius: 10px; overflow: auto; }
+  #consulta { flex-wrap: wrap; }
+  #consulta fieldset { flex: 1 0 100%; min-width: 0; border: 0; padding: 0; margin: 0 0 8px; }
+  #consulta legend { font-size: 14px; color: #52645e; margin-bottom: 6px; }
+  #consulta label { display: inline-flex; align-items: center; gap: 6px; margin-right: 12px; padding: 6px 0; cursor: pointer; font-size: 15px; }
+  #consulta input[type=radio] { accent-color: #125d49; margin: 0; }
+  #modo { display: block; color: #52645e; font-size: 14px; }
+  #consulta input[name=cnpj] { min-width: 0; }
+  output { display: block; margin-bottom: 8px; font-weight: 600; }
   </style>
   <main>
 <nav><b>cnpj-client</b><a href="https://github.com/neves/cnpj-client">GitHub</a><a href="https://www.npmjs.com/package/cnpj-client">npm</a></nav>
 <h1>Consulte um CNPJ</h1>
 <p>Dados abertos da Receita Federal. Busca no navegador com descrições do CNAE principal e da natureza jurídica.</p>
-<form><input aria-label="CNPJ" required placeholder="00.000.000/0001-91" autocapitalize="characters" spellcheck="false"><button>Consultar</button></form>
+<form id="consulta">
+<fieldset>
+<legend>Tipo de consulta</legend>
+<label><input type="radio" name="tipo" value="cadastro" checked>Cadastro completo</label>
+<label><input type="radio" name="tipo" value="resumo">Resumo de 1 KiB</label>
+<small id="modo"></small>
+</fieldset>
+<input name="cnpj" aria-label="CNPJ" required placeholder="00.000.000/0001-91" autocapitalize="characters" spellcheck="false"><button>Consultar</button></form>
 <output aria-live="polite"></output><dl></dl>
 <code>npm install cnpj-client</code>
 <section>
@@ -183,7 +198,8 @@ municipios["7107"];
   </main>
   <script type="module">
   import { criarClienteCnpj } from "./index.min.js";
-  const { buscarCnpjCompleto } = criarClienteCnpj();
+  const { buscarCnpjCompleto, buscarResumoCnpj } =
+    criarClienteCnpj();
   const cache = new Map();
   function dictionary(file) {
     if (!cache.has(file)) {
@@ -269,7 +285,7 @@ municipios["7107"];
   const form = document.querySelector("form"),
     status = document.querySelector("output"),
     list = document.querySelector("dl");
-  const situations = {"01":"Nula","03":"Suspensa","04":"Inapta","08":"Baixada"};
+  const situations = {"02":"Ativa","01":"Nula","03":"Suspensa","04":"Inapta","08":"Baixada"};
   const labels = {
     motivo_situacao_cadastral: "Motivo da situação",
     data_situacao_cadastral: "Data da situação",
@@ -289,7 +305,20 @@ municipios["7107"];
     telefone_1: "Telefone 1",
     telefone_2: "Telefone 2",
   };
-  const input = form.querySelector("input");
+  const input = form.elements.cnpj;
+  const options = form.querySelector("fieldset");
+  const descriptions = {
+    cadastro: "Consulte os dados cadastrais de um estabelecimento ativo ou inativo.",
+    resumo: "Dezembro de 2026 · Uma leitura de 1.024 bytes no R2. Para inativos, mostra situação, motivo e data.",
+  };
+  function changeMode() {
+    const type = form.elements.tipo.value;
+    document.querySelector("#modo").textContent = descriptions[type];
+    status.textContent = "";
+    list.replaceChildren();
+  }
+  options.onchange = changeMode;
+  changeMode();
   const clean = value => value.toUpperCase().replace(/[^0-9A-Z]/g, "");
   input.oninput = () => {
     const count = clean(input.value.slice(0, input.selectionStart)).length;
@@ -307,12 +336,13 @@ municipios["7107"];
   form.onsubmit = async (e) => {
     e.preventDefault();
     const button = form.querySelector("button");
-    button.disabled = input.disabled = true;
+    const type = form.elements.tipo.value;
+    options.disabled = button.disabled = input.disabled = true;
     list.replaceChildren();
     status.textContent = "Consultando…";
     try {
       const raw = clean(input.value);
-      const row = await buscarCnpjCompleto(raw);
+      const row = await (type === "resumo" ? buscarResumoCnpj : buscarCnpjCompleto)(raw);
       status.textContent = row
         ? row.situacao_cadastral ? row.situacao_cadastral + " — " + situations[row.situacao_cadastral] : "Cadastro ativo"
         : "Nenhum cadastro encontrado. Confira o CNPJ.";
@@ -343,7 +373,7 @@ municipios["7107"];
         ? "Confira o formato do CNPJ."
         : "Consulta indisponível. Tente novamente.";
     } finally {
-      button.disabled = input.disabled = false;
+      options.disabled = button.disabled = input.disabled = false;
     }
   };
   </script>
