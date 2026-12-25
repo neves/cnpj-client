@@ -117,9 +117,27 @@
   #consulta fieldset { flex: 1 0 100%; min-width: 0; border: 0; padding: 0; margin: 0 0 8px; }
   #consulta legend { font-size: 14px; color: #52645e; margin-bottom: 6px; }
   #consulta label { display: inline-flex; align-items: center; gap: 6px; margin-right: 12px; padding: 6px 0; cursor: pointer; font-size: 15px; }
-  #consulta input[type=radio] { accent-color: #125d49; margin: 0; }
+  #consulta input[type=radio], #consulta input[type=checkbox] { accent-color: #125d49; margin: 0; }
   #modo { display: block; color: #52645e; font-size: 14px; }
   #consulta input[name=cnpj] { min-width: 0; }
+  main { max-width: 1000px; }
+  #lookup-examples { margin: 16px 0 24px; overflow-x: auto; }
+  #lookup-examples h2 { font-size: 19px; margin: 0 0 4px; }
+  #lookup-examples table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  #lookup-examples th, #lookup-examples td { text-align: left; padding: 5px 8px; }
+  #lookup-examples thead th { color: #52645e; font-weight: 500; }
+  #lookup-examples button { padding: 6px 10px; background: white; color: #125d49; border: 1px solid #acc4b8; white-space: nowrap; }
+  #lookup-examples button:disabled { opacity: .55; cursor: wait; }
+  .lookup-results { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-bottom: 20px; }
+  .lookup-results h2 { margin-top: 10px; font-size: 19px; }
+  .lookup-results dl:empty { display: none; }
+  .lookup-results:has(#r2-demo[hidden]) { grid-template-columns: 1fr; }
+  @media (max-width:620px) {
+    .lookup-results { grid-template-columns: 1fr; }
+  }
+  .lookup-metrics { display: block; color: #52645e; font-size: 14px; }
+  .lookup-metrics span { display: block; overflow-wrap: anywhere; }
+  .lookup-metrics .request-url { margin: 0 0 8px; font: 12px/1.45 monospace; }
   output { display: block; margin-bottom: 8px; font-weight: 600; }
   </style>
   <main>
@@ -132,9 +150,37 @@
 <label><input type="radio" name="tipo" value="cadastro" checked>Cadastro completo</label>
 <label><input type="radio" name="tipo" value="resumo">Resumo de 1 KiB</label>
 <small id="modo"></small>
+<span id="r2-cache-option">
+  <label><input type="checkbox" name="cacheFrio" aria-describedby="r2-cache-note">Cache frio no R2</label>
+  <small id="r2-cache-note">Usa uma URL inédita no R2 a cada consulta. Os Workers usam o cache normal.</small>
+</span>
 </fieldset>
 <input name="cnpj" aria-label="CNPJ" required placeholder="00.000.000/0001-91" autocapitalize="characters" spellcheck="false"><button>Consultar</button></form>
-<output aria-live="polite"></output><dl></dl>
+<section id="lookup-examples" aria-labelledby="examples-title">
+  <h2 id="examples-title">CNPJs de exemplo</h2>
+  <table>
+    <thead><tr><th scope="col">Arquivo R2</th><th scope="col">Início</th><th scope="col">Meio</th><th scope="col">Fim</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">00.bin</th><td><button type="button" data-cnpj="00.000.000/0001-91">00.000.000/0001-91</button></td><td><button type="button" data-cnpj="03.866.624/0001-84">03.866.624/0001-84</button></td><td><button type="button" data-cnpj="07.733.130/0001-82">07.733.130/0001-82</button></td></tr>
+      <tr><th scope="row">08.bin</th><td><button type="button" data-cnpj="61.865.984/0001-68">61.865.984/0001-68</button></td><td><button type="button" data-cnpj="65.732.608/0001-56">65.732.608/0001-56</button></td><td><button type="button" data-cnpj="69.599.114/0001-04">69.599.114/0001-04</button></td></tr>
+      <tr><th scope="row">15.bin</th><td><button type="button" data-cnpj="01.728.688/0004-36">01.728.688/0004-36</button></td><td><button type="button" data-cnpj="00.160.431/0003-87">00.160.431/0003-87</button></td><td><button type="button" data-cnpj="02.204.378/0003-02">02.204.378/0003-02</button></td></tr>
+    </tbody>
+  </table>
+</section>
+<div class="lookup-results">
+  <article aria-labelledby="worker-title">
+    <h2 id="worker-title">Workers · C5/C6</h2>
+    <output id="worker-status" aria-live="polite"></output>
+    <small class="lookup-metrics" id="worker-metrics"></small>
+    <dl id="worker-result"></dl>
+  </article>
+  <article id="r2-demo" aria-labelledby="r2-title">
+    <h2 id="r2-title">R2 · Range de 8 KiB</h2>
+    <output id="r2-status" aria-live="polite"></output>
+    <small class="lookup-metrics" id="r2-metrics"></small>
+    <dl id="r2-result"></dl>
+  </article>
+</div>
 <code>npm install cnpj-client</code>
 <section>
 <h2>Dicionários da Receita Federal</h2>
@@ -198,8 +244,6 @@ municipios["7107"];
   </main>
   <script type="module">
   import { criarClienteCnpj } from "./index.min.js";
-  const { buscarCnpjCompleto, buscarResumoCnpj } =
-    criarClienteCnpj();
   const cache = new Map();
   function dictionary(file) {
     if (!cache.has(file)) {
@@ -282,9 +326,21 @@ municipios["7107"];
     cnae_principal: dictionary("cnae.json"),
     natureza_juridica: dictionary("natureza.json"),
   };
-  const form = document.querySelector("form"),
-    status = document.querySelector("output"),
-    list = document.querySelector("dl");
+  const form = document.querySelector("#consulta");
+  const r2Demo = document.querySelector("#r2-demo");
+  const workerTitle = document.querySelector("#worker-title");
+  const panels = Object.fromEntries(["worker", "r2"].map(name => [name, {
+    status: document.querySelector("#" + name + "-status"),
+    list: document.querySelector("#" + name + "-result"),
+    metrics: document.querySelector("#" + name + "-metrics"),
+  }]));
+  let r2Client;
+  async function lookupR2(id, obter) {
+    r2Client ??= import("https://r2-cache.cnpj.dpdns.org/client.js")
+      .then(({ criarAutocompleteR2 }) => criarAutocompleteR2)
+      .catch(error => { r2Client = undefined; throw error; });
+    return (await r2Client)(undefined, obter)(id);
+  }
   const situations = {"02":"Ativa","01":"Nula","03":"Suspensa","04":"Inapta","08":"Baixada"};
   const labels = {
     motivo_situacao_cadastral: "Motivo da situação",
@@ -308,14 +364,20 @@ municipios["7107"];
   const input = form.elements.cnpj;
   const options = form.querySelector("fieldset");
   const descriptions = {
-    cadastro: "Consulte os dados cadastrais de um estabelecimento ativo ou inativo.",
+    cadastro: "Compare o cadastro completo nos dois serviços com o mesmo CNPJ.",
     resumo: "Dezembro de 2026 · Uma leitura de 1.024 bytes no R2. Para inativos, mostra situação, motivo e data.",
   };
   function changeMode() {
     const type = form.elements.tipo.value;
     document.querySelector("#modo").textContent = descriptions[type];
-    status.textContent = "";
-    list.replaceChildren();
+    r2Demo.hidden = type === "resumo";
+    document.querySelector("#r2-cache-option").hidden = r2Demo.hidden;
+    workerTitle.textContent = r2Demo.hidden ? "Resumo de 1 KiB" : "Workers · C5/C6";
+    for (const { status, list, metrics } of Object.values(panels)) {
+      metrics.textContent = "";
+      status.textContent = "";
+      list.replaceChildren();
+    }
   }
   options.onchange = changeMode;
   changeMode();
@@ -333,19 +395,68 @@ municipios["7107"];
     }
     input.setSelectionRange(pos, pos);
   };
-  form.onsubmit = async (e) => {
-    e.preventDefault();
-    const button = form.querySelector("button");
-    const type = form.elements.tipo.value;
-    options.disabled = button.disabled = input.disabled = true;
+  function measureRequests(coldR2 = false) {
+    const cacheKey = coldR2 ? crypto.randomUUID() : null;
+    const requests = [];
+    const bytesLabel = bytes => bytes === null
+      ? "bytes indisponíveis"
+      : bytes.toLocaleString("pt-BR") + " bytes";
+    return {
+      async obter(url, options) {
+        const request = new URL(url, document.baseURI);
+        if (cacheKey) request.searchParams.set("cold-demo", cacheKey);
+        const range = new Headers(options?.headers).get("Range");
+        const started = performance.now();
+        const index = requests.length;
+        const result = (bytes, cache) => ({
+          bytes, cache, url: request.href, range, ms: Math.round(performance.now() - started),
+        });
+        requests.push(undefined);
+        try {
+          const response = await fetch(request, options);
+          const cache = response.headers.get("CF-Cache-Status") ?? "indisponível";
+          requests[index] = response.clone().arrayBuffer().then(
+            body => result(body.byteLength, cache),
+            () => result(null, cache),
+          );
+          return response;
+        } catch (error) {
+          requests[index] = result(null, "indisponível");
+          throw error;
+        }
+      },
+      async summary() {
+        const rows = await Promise.all(requests);
+        const count = rows.length + (rows.length === 1 ? " requisição" : " requisições");
+        const total = rows.some(row => row.bytes === null)
+          ? null
+          : rows.reduce((sum, row) => sum + row.bytes, 0);
+        return [
+          { text: count + " · " + bytesLabel(total) },
+          ...rows.flatMap(({ bytes, cache, ms, url, range }, i) => [
+            { text: `Requisição ${i + 1} · ${ms} ms · ${bytesLabel(bytes)} · cache: ${cache} · ${range ? "Range: " + range : "arquivo inteiro"}` },
+            { text: url, url: true },
+          ]),
+        ];
+      },
+    };
+  }
+
+  async function runLookup({ status, list, metrics }, lookup, id, coldR2 = false) {
     list.replaceChildren();
     status.textContent = "Consultando…";
+    metrics.textContent = "";
+    const measurement = measureRequests(coldR2);
+    const started = performance.now();
     try {
-      const raw = clean(input.value);
-      const row = await (type === "resumo" ? buscarResumoCnpj : buscarCnpjCompleto)(raw);
-      status.textContent = row
-        ? row.situacao_cadastral ? row.situacao_cadastral + " — " + situations[row.situacao_cadastral] : "Cadastro ativo"
-        : "Nenhum cadastro encontrado. Confira o CNPJ.";
+      const row = await lookup(id, measurement.obter);
+      const elapsed = Math.round(performance.now() - started);
+      const message = row
+        ? row.situacao_cadastral
+          ? row.situacao_cadastral + " — " + situations[row.situacao_cadastral]
+          : "Cadastro ativo"
+        : "Nenhum cadastro encontrado";
+      status.textContent = message + " · " + elapsed + " ms";
       if (row) {
         for (const [key, label] of Object.entries(labels)) {
           if (!(key in row)) continue;
@@ -373,7 +484,44 @@ municipios["7107"];
         ? "Confira o formato do CNPJ."
         : "Consulta indisponível. Tente novamente.";
     } finally {
+      const lines = await measurement.summary();
+      metrics.replaceChildren(...lines.map(({ text, url }) => {
+        const line = document.createElement("span");
+        line.textContent = text;
+        if (url) line.className = "request-url";
+        return line;
+      }));
+    }
+  }
+
+  const examples = document.querySelectorAll("#lookup-examples button");
+  for (const example of examples) {
+    example.onclick = () => {
+      form.elements.tipo.value = "cadastro";
+      changeMode();
+      input.value = example.dataset.cnpj;
+      form.requestSubmit();
+    };
+  }
+
+  form.onsubmit = async (event) => {
+    event.preventDefault();
+    const button = form.querySelector("button");
+    const full = form.elements.tipo.value === "cadastro";
+    const id = clean(input.value);
+    const coldR2 = form.elements.cacheFrio.checked;
+    options.disabled = button.disabled = input.disabled = true;
+    for (const example of examples) example.disabled = true;
+    try {
+      const pending = [runLookup(panels.worker, (value, obter) => {
+        const client = criarClienteCnpj({ fetch: obter });
+        return (full ? client.buscarCnpjCompleto : client.buscarResumoCnpj)(value);
+      }, id)];
+      if (full) pending.push(runLookup(panels.r2, lookupR2, id, coldR2));
+      await Promise.all(pending);
+    } finally {
       options.disabled = button.disabled = input.disabled = false;
+      for (const example of examples) example.disabled = false;
     }
   };
   </script>

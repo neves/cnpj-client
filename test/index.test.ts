@@ -86,7 +86,7 @@ test("hierarchical GET, exact bitmap lookup and differential fields", async () =
   await expect(get("invalid")).rejects.toThrow();
   expect(calls).toBe(3);
 });
-test("exception keys match order and quotient, including letters", async () => {
+test("exception keys match numeric orders and reject letters before fetching", async () => {
   const get = criarAutocompleteCnpj("", async (url) => {
     expect(url).toBe("/079/19.bin");
     return response(asset(7919, 2));
@@ -96,12 +96,13 @@ test("exception keys match order and quotient, including letters", async () => {
     razao_social: "00.000.000 BC",
   });
   expect(await get("000200000002")).toBeNull();
-  const o = parseInt("E08G", 36);
-  const alpha = criarAutocompleteCnpj(
-    "",
-    async () => response(asset(7919 * (o - 1) % 20000, o)),
-  );
-  expect(await alpha("00000000E08G12")).not.toBeNull();
+  let requests = 0;
+  const alpha = criarAutocompleteCnpj("", async () => {
+    requests++;
+    return response(asset());
+  });
+  await expect(alpha("00000000E08G12")).rejects.toThrow();
+  expect(requests).toBe(0);
 });
 test("transport errors, corrupt data, wrong partition and wrong version throw", async () => {
   const wrong = asset();
